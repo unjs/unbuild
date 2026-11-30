@@ -33,7 +33,8 @@ export async function rollupBuild(ctx: BuildContext): Promise<void> {
   }
 
   const cjsExportAssignments = {
-    byName: new Map<string, boolean>(),
+    byFilePath: new Map<string, boolean>(),
+    byName: new Map<string, boolean | null>(),
     byModuleId: new Map<string | null, boolean>(),
   };
   const recordCJSExports =

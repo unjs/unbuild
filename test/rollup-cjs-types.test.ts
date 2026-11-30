@@ -125,3 +125,76 @@ it("matches custom declaration inputs to their CommonJS entries", async () => {
     );
   });
 });
+
+it("matches declarations for same-named CommonJS chunks", async () => {
+  await withPackage(async (root) => {
+    await Promise.all([
+      mkdir(join(root, "src/pure")),
+      mkdir(join(root, "src/mixed")),
+    ]);
+    const pure = join(root, "src/pure/index.ts");
+    const mixed = join(root, "src/mixed/index.ts");
+    await Promise.all([
+      writeFile(pure, "export default function answer() { return 42; }"),
+      writeFile(
+        mixed,
+        "export default function mixed() { return 3; } export const foo = 1;",
+      ),
+    ]);
+
+    await build(root, false, {
+      entries: ["src/pure/index", "src/mixed/index"],
+      declaration: "node16",
+      rollup: { emitCJS: true },
+      hooks: {
+        "rollup:options"(_ctx, options): void {
+          options.input = [pure, mixed];
+        },
+        "rollup:dts:options"(_ctx, options): void {
+          options.input = { index: pure, index2: mixed };
+        },
+      },
+    });
+
+    expect(require(join(root, "dist/index.cjs"))()).toBe(42);
+    const mixedExports = require(join(root, "dist/index2.cjs"));
+    expect(mixedExports.default()).toBe(3);
+    expect(mixedExports.foo).toBe(1);
+    expect(await readFile(join(root, "dist/index.d.cts"), "utf8")).toContain(
+      "export = answer",
+    );
+    const mixedTypes = await readFile(join(root, "dist/index2.d.cts"), "utf8");
+    expect(mixedTypes).toContain("mixed as default");
+    expect(mixedTypes).not.toContain("export =");
+  });
+});
+
+it("matches a declaration filename when its source is another runtime entry", async () => {
+  await withPackage(async (root) => {
+    const pure = join(root, "src/pure.ts");
+    await Promise.all([
+      writeFile(pure, "export default function answer() { return 42; }"),
+      writeFile(
+        join(root, "src/mixed.ts"),
+        "export default function mixed() { return 3; } export const foo = 1;",
+      ),
+    ]);
+
+    await build(root, false, {
+      entries: ["src/pure", "src/mixed"],
+      declaration: "node16",
+      rollup: { emitCJS: true },
+      hooks: {
+        "rollup:dts:options"(_ctx, options): void {
+          options.input = { mixed: pure };
+        },
+      },
+    });
+
+    expect(require(join(root, "dist/pure.cjs"))()).toBe(42);
+    expect(require(join(root, "dist/mixed.cjs")).default()).toBe(3);
+    const mixedTypes = await readFile(join(root, "dist/mixed.d.cts"), "utf8");
+    expect(mixedTypes).toContain("answer as default");
+    expect(mixedTypes).not.toContain("export =");
+  });
+});
