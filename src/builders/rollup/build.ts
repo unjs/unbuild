@@ -9,7 +9,10 @@ import { getRollupOptions } from "./config";
 import { getChunkFilename } from "./utils";
 import { rollupStub } from "./stub";
 import { rollupWatch } from "./watch";
-import { fixCJSExportTypePlugin } from "./plugins/cjs";
+import {
+  collectCJSDefaultEntries,
+  fixCJSExportTypePlugin,
+} from "./plugins/cjs";
 
 export async function rollupBuild(ctx: BuildContext): Promise<void> {
   // Stub mode
@@ -29,8 +32,25 @@ export async function rollupBuild(ctx: BuildContext): Promise<void> {
     return;
   }
 
+  const cjsExportAssignments = {
+    byName: new Map<string, boolean>(),
+    byModuleId: new Map<string | null, boolean>(),
+  };
+  const recordCJSExports =
+    ctx.options.declaration && ctx.options.rollup.emitCJS && !ctx.options.watch;
+
   // Do rollup build
-  const buildResult = await rollup(rollupOptions);
+  const buildResult = await rollup(
+    recordCJSExports
+      ? {
+          ...rollupOptions,
+          plugins: [
+            ...rollupOptions.plugins,
+            collectCJSDefaultEntries(cjsExportAssignments),
+          ],
+        }
+      : rollupOptions,
+  );
   await ctx.hooks.callHook("rollup:build", ctx, buildResult);
 
   // Collect info about output entries
@@ -82,7 +102,8 @@ export async function rollupBuild(ctx: BuildContext): Promise<void> {
       ...rollupOptions.plugins,
       dts(ctx.options.rollup.dts),
       removeShebangPlugin(),
-      ctx.options.rollup.emitCJS && fixCJSExportTypePlugin(ctx),
+      ctx.options.rollup.emitCJS &&
+        fixCJSExportTypePlugin(ctx, cjsExportAssignments),
     ].filter(
       (plugin): plugin is NonNullable<Exclude<typeof plugin, false>> =>
         /**

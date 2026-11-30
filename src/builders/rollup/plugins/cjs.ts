@@ -16,7 +16,42 @@ export function cjsPlugin(_opts?: any): Plugin {
   } as Plugin;
 }
 
-export function fixCJSExportTypePlugin(ctx: BuildContext): Plugin {
+interface CJSExportAssignments {
+  byName: Map<string, boolean>;
+  byModuleId: Map<string | null, boolean>;
+}
+
+export function collectCJSDefaultEntries(
+  entries: CJSExportAssignments,
+): Plugin {
+  return {
+    name: "unbuild-cjs-default-entries",
+    generateBundle(outputOptions, bundle): void {
+      if (outputOptions.format !== "cjs") {
+        return;
+      }
+      const canAssignDefault =
+        outputOptions.exports === "auto" || outputOptions.exports === "default";
+      for (const chunk of Object.values(bundle)) {
+        if (chunk.type === "chunk" && chunk.isEntry) {
+          const assignsDefault =
+            canAssignDefault &&
+            chunk.exports.length === 1 &&
+            chunk.exports[0] === "default";
+          entries.byName.set(chunk.name, assignsDefault);
+          if (chunk.facadeModuleId !== null) {
+            entries.byModuleId.set(chunk.facadeModuleId, assignsDefault);
+          }
+        }
+      }
+    },
+  };
+}
+
+export function fixCJSExportTypePlugin(
+  ctx: BuildContext,
+  entries: CJSExportAssignments,
+): Plugin {
   const regexp =
     ctx.options.declaration === "node16"
       ? /\.d\.cts$/ // d.cts only
@@ -24,12 +59,16 @@ export function fixCJSExportTypePlugin(ctx: BuildContext): Plugin {
   return FixDtsDefaultCjsExportsPlugin({
     warn: (msg) => ctx.warnings.add(msg),
     matcher: (info) => {
+      const assignsDefault =
+        entries.byName.get(info.name) ??
+        entries.byModuleId.get(info.facadeModuleId);
       return (
         info.type === "chunk" &&
         info.exports?.length > 0 &&
         info.exports.includes("default") &&
         regexp.test(info.fileName) &&
-        info.isEntry
+        info.isEntry &&
+        assignsDefault === true
       );
     },
   });
