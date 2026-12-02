@@ -10,6 +10,7 @@ import { getChunkFilename } from "./utils";
 import { rollupStub } from "./stub";
 import { rollupWatch } from "./watch";
 import { fixCJSExportTypePlugin } from "./plugins/cjs";
+import { inferPkgExternals } from "../../utils";
 
 export async function rollupBuild(ctx: BuildContext): Promise<void> {
   // Stub mode
@@ -78,52 +79,61 @@ export async function rollupBuild(ctx: BuildContext): Promise<void> {
 
   // Types
   if (ctx.options.declaration) {
-    rollupOptions.plugins = [
-      ...rollupOptions.plugins,
-      dts(ctx.options.rollup.dts),
-      removeShebangPlugin(),
-      ctx.options.rollup.emitCJS && fixCJSExportTypePlugin(ctx),
-    ].filter(
-      (plugin): plugin is NonNullable<Exclude<typeof plugin, false>> =>
-        /**
-         * Issue: #396
-         * rollup-plugin-dts conflicts with rollup-plugin-commonjs:
-         * https://github.com/Swatinem/rollup-plugin-dts?tab=readme-ov-file#what-to-expect
-         */
-        !!plugin && (!("name" in plugin) || plugin.name !== "commonjs"),
-    );
+    const originalExternals = ctx.options.externals;
+    ctx.options.externals = [
+      ...originalExternals,
+      ...inferPkgExternals(ctx.pkg, true),
+    ];
+    try {
+      rollupOptions.plugins = [
+        ...rollupOptions.plugins,
+        dts(ctx.options.rollup.dts),
+        removeShebangPlugin(),
+        ctx.options.rollup.emitCJS && fixCJSExportTypePlugin(ctx),
+      ].filter(
+        (plugin): plugin is NonNullable<Exclude<typeof plugin, false>> =>
+          /**
+           * Issue: #396
+           * rollup-plugin-dts conflicts with rollup-plugin-commonjs:
+           * https://github.com/Swatinem/rollup-plugin-dts?tab=readme-ov-file#what-to-expect
+           */
+          !!plugin && (!("name" in plugin) || plugin.name !== "commonjs"),
+      );
 
-    await ctx.hooks.callHook("rollup:dts:options", ctx, rollupOptions);
-    const typesBuild = await rollup(rollupOptions);
-    await ctx.hooks.callHook("rollup:dts:build", ctx, typesBuild);
-    // #region cjs
-    if (ctx.options.rollup.emitCJS) {
+      await ctx.hooks.callHook("rollup:dts:options", ctx, rollupOptions);
+      const typesBuild = await rollup(rollupOptions);
+      await ctx.hooks.callHook("rollup:dts:build", ctx, typesBuild);
+      // #region cjs
+      if (ctx.options.rollup.emitCJS) {
+        await typesBuild.write({
+          dir: resolve(ctx.options.rootDir, ctx.options.outDir),
+          entryFileNames: "[name].d.cts",
+          chunkFileNames: (chunk) => getChunkFilename(ctx, chunk, "d.cts"),
+        });
+      }
+      // #endregion
+      // #region mjs
       await typesBuild.write({
         dir: resolve(ctx.options.rootDir, ctx.options.outDir),
-        entryFileNames: "[name].d.cts",
-        chunkFileNames: (chunk) => getChunkFilename(ctx, chunk, "d.cts"),
+        entryFileNames: "[name].d.mts",
+        chunkFileNames: (chunk) => getChunkFilename(ctx, chunk, "d.mts"),
       });
+      // #endregion
+      // #region .d.ts for node10 compatibility (TypeScript version < 4.7)
+      if (
+        ctx.options.declaration === true ||
+        ctx.options.declaration === "compatible"
+      ) {
+        await typesBuild.write({
+          dir: resolve(ctx.options.rootDir, ctx.options.outDir),
+          entryFileNames: "[name].d.ts",
+          chunkFileNames: (chunk) => getChunkFilename(ctx, chunk, "d.ts"),
+        });
+      }
+      // #endregion
+    } finally {
+      ctx.options.externals = originalExternals;
     }
-    // #endregion
-    // #region mjs
-    await typesBuild.write({
-      dir: resolve(ctx.options.rootDir, ctx.options.outDir),
-      entryFileNames: "[name].d.mts",
-      chunkFileNames: (chunk) => getChunkFilename(ctx, chunk, "d.mts"),
-    });
-    // #endregion
-    // #region .d.ts for node10 compatibility (TypeScript version < 4.7)
-    if (
-      ctx.options.declaration === true ||
-      ctx.options.declaration === "compatible"
-    ) {
-      await typesBuild.write({
-        dir: resolve(ctx.options.rootDir, ctx.options.outDir),
-        entryFileNames: "[name].d.ts",
-        chunkFileNames: (chunk) => getChunkFilename(ctx, chunk, "d.ts"),
-      });
-    }
-    // #endregion
   }
 
   await ctx.hooks.callHook("rollup:done", ctx);

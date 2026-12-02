@@ -65,3 +65,50 @@ export function handler(context: Context): string { return context.requestId; }`
     120_000,
   );
 });
+
+describe("runtime dependencies", () => {
+  it("bundles runtime imports with inlineDependencies", async () => {
+    const rootDir = await mkdtemp(join(tmpdir(), "unbuild-runtime-"));
+    try {
+      const lodashDir = join(rootDir, "node_modules", "lodash");
+      await mkdir(lodashDir, { recursive: true });
+      await mkdir(join(rootDir, "src"));
+      await writeFile(
+        join(rootDir, "package.json"),
+        JSON.stringify({
+          name: "test-runtime",
+          type: "module",
+          devDependencies: {
+            "@types/lodash": "1.0.0",
+            lodash: "1.0.0",
+          },
+        }),
+      );
+      await writeFile(
+        join(lodashDir, "package.json"),
+        JSON.stringify({ name: "lodash", version: "1.0.0", type: "module" }),
+      );
+      await writeFile(
+        join(lodashDir, "index.js"),
+        'export const value = "bundled";',
+      );
+      await writeFile(
+        join(rootDir, "src/index.ts"),
+        'import { value } from "lodash";\nexport { value };',
+      );
+
+      await build(rootDir, false, {
+        entries: ["src/index"],
+        declaration: false,
+        failOnWarn: false,
+        rollup: { inlineDependencies: true },
+      });
+
+      const output = await readFile(join(rootDir, "dist/index.mjs"), "utf8");
+      expect(output).toContain('"bundled"');
+      expect(output).not.toMatch(/from ["']lodash["']/);
+    } finally {
+      await rm(rootDir, { recursive: true, force: true });
+    }
+  }, 120_000);
+});
