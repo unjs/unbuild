@@ -170,7 +170,9 @@ export default defineBuildConfig([
 
 ### Resolve relative imports across mkdist folders
 
-mkdist resolves extensionless relative imports among files in the same entry.
+Within an entry, mkdist can rewrite extensionless relative paths in `from` clauses
+and in calls such as `import("../common/config")`. For a side-effect import, use
+the generated path directly, for example `import "../common/config/index.js"`.
 If `src/runtime/` and `src/build/` both import from `src/common/`, use one mkdist
 entry rooted at `src/` and select the folders with `pattern`. This configuration
 uses `.js` files in a package with `"type": "module"`.
@@ -195,6 +197,12 @@ export default defineBuildConfig({
 The mkdist entry preserves the folder layout under `dist/` and rewrites an import
 such as `../common/config` to `../common/config/index.js` if that is the generated
 file. Rollup builds `src/module.ts` separately.
+
+> [!IMPORTANT]
+> Run `unbuild` with this layout. In stub mode, mkdist links `dist/` to `src/`, so
+> Rollup can overwrite `src/module.mjs` when it writes its stub. If your project
+> uses `unbuild --stub`, set the mkdist `outDir` to a separate subdirectory such
+> as `dist/mkdist/` and update the corresponding package exports for regular builds.
 
 ### Decorators support
 
