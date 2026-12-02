@@ -168,6 +168,34 @@ export default defineBuildConfig([
 
 ## Recipes
 
+### Resolve relative imports across mkdist folders
+
+mkdist resolves extensionless relative imports among files in the same entry.
+If `src/runtime/` and `src/build/` both import from `src/common/`, use one mkdist
+entry rooted at `src/` and select the folders with `pattern`. This configuration
+uses `.js` files in a package with `"type": "module"`.
+
+```ts
+import { defineBuildConfig } from "unbuild";
+
+export default defineBuildConfig({
+  entries: [
+    {
+      builder: "mkdist",
+      input: "src/",
+      outDir: "dist",
+      ext: "js",
+      pattern: "{common,runtime,build}/**",
+    },
+    { builder: "rollup", input: "src/module.ts" },
+  ],
+});
+```
+
+The mkdist entry preserves the folder layout under `dist/` and rewrites an import
+such as `../common/config` to `../common/config/index.js` if that is the generated
+file. Rollup builds `src/module.ts` separately.
+
 ### Decorators support
 
 In `build.config.ts`
