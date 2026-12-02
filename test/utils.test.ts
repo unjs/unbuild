@@ -87,4 +87,23 @@ describe("inferPkgExternals", () => {
       "#test",
     ]);
   });
+
+  it("infers public names for type packages when requested", () => {
+    expect(
+      inferPkgExternals(
+        {
+          devDependencies: {
+            "@types/aws-lambda": "1.0.0",
+            "@types/scope__service__client": "1.0.0",
+          },
+        },
+        true,
+      ),
+    ).to.deep.equal([
+      "@types/aws-lambda",
+      "aws-lambda",
+      "@types/scope__service__client",
+      "@scope/service__client",
+    ]);
+  });
 });

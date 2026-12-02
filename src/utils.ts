@@ -163,7 +163,10 @@ export function removeExtension(filename: string): string {
   return filename.replace(/\.(js|mjs|cjs|ts|mts|cts|json|jsx|tsx)$/, "");
 }
 
-export function inferPkgExternals(pkg: PackageJson): (string | RegExp)[] {
+export function inferPkgExternals(
+  pkg: PackageJson,
+  includeTypeModuleNames = false,
+): (string | RegExp)[] {
   const externals: (string | RegExp)[] = [
     ...Object.keys(pkg.dependencies || {}),
     ...Object.keys(pkg.peerDependencies || {}),
@@ -171,7 +174,14 @@ export function inferPkgExternals(pkg: PackageJson): (string | RegExp)[] {
       dep.startsWith("@types/"),
     ),
     ...Object.keys(pkg.optionalDependencies || {}),
-  ];
+  ].flatMap((dep) => {
+    if (!includeTypeModuleNames || !dep.startsWith("@types/")) {
+      return dep;
+    }
+    // Keep imports from type packages external under their public module name.
+    const moduleName = dep.slice(7).replace(/^(.+?)__(.+)$/, "@$1/$2");
+    return [dep, moduleName];
+  });
 
   if (pkg.name) {
     externals.push(pkg.name);
