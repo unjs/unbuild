@@ -198,6 +198,36 @@ export default defineBuildConfig({
 });
 ```
 
+### Exclude test files from an mkdist build
+
+Set `globOptions.ignore` on the mkdist entry in `build.config.ts`. The
+pattern below matches `.spec.ts` and `.test.ts` files at any depth under `src/`.
+The list replaces mkdist's defaults, so the example keeps the default exclusions too.
+
+```ts
+import { defineBuildConfig } from "unbuild";
+
+export default defineBuildConfig({
+  entries: [
+    {
+      builder: "mkdist",
+      input: "src/",
+      globOptions: {
+        ignore: [
+          "**/node_modules",
+          "**/coverage",
+          "**/.git",
+          "**/*.{spec,test}.ts",
+        ],
+      },
+    },
+  ],
+});
+```
+
+Run `unbuild` to apply the filter. With `--stub`, unbuild links the whole
+input directory instead of filtering individual files.
+
 ## 💻 Development
 
 - Clone this repository
