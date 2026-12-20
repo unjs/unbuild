@@ -190,6 +190,8 @@ export default defineBuildConfig({
 
 ### Generate sourcemaps
 
+For JavaScript output from the Rollup builder, set `sourcemap: true` in `build.config.ts`. TypeScript’s `declarationMap` option does not enable JavaScript sourcemaps in unbuild.
+
 ```ts
 import { defineBuildConfig } from "unbuild";
 
