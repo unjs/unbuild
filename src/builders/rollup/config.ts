@@ -155,7 +155,16 @@ export function getRollupOptions(ctx: BuildContext): RollupOptions {
 
       ctx.options.rollup.preserveDynamicImports && {
         name: "unbuild=preserve-dynamic-imports",
-        renderDynamicImport(): { left: string; right: string } {
+        renderDynamicImport({
+          format,
+          targetChunk,
+        }: {
+          format: string;
+          targetChunk: unknown;
+        }): { left: string; right: string } | null {
+          if (format === "cjs" && targetChunk) {
+            return null;
+          }
           return { left: "import(", right: ")" };
         },
       },
