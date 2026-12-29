@@ -5,7 +5,7 @@ import { resolve } from "pathe";
 import { name, version, description } from "../package.json";
 import { build } from "./build";
 
-const main = defineCommand({
+export const main = defineCommand({
   meta: {
     name,
     version,
@@ -54,6 +54,7 @@ const main = defineCommand({
       config: args.config ? resolve(args.config) : undefined,
       stub: args.stub,
       watch: args.watch,
+      parallel: args.parallel,
       rollup: {
         esbuild: {
           minify: args.minify,
