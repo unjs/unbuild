@@ -96,6 +96,21 @@ You can either use `unbuild` key in `package.json` or `build.config.{js,cjs,mjs,
 
 See options [here](./src/types.ts).
 
+To customize automatic entry selection, import `inferEntries` from `unbuild`.
+Pass your package metadata, a list of source paths (with trailing slashes for
+directories), and optionally the project root. The function sorts the list
+in place and returns `entries`, `cjs`, `dts` and `warnings`. For example:
+
+```ts
+import { defineBuildConfig, inferEntries } from "unbuild";
+
+const { entries } = inferEntries({ module: "dist/index.mjs" }, ["src/index.ts"]);
+
+export default defineBuildConfig({
+  entries: [...entries, "src/cli.ts"],
+});
+```
+
 Example:
 
 ```js

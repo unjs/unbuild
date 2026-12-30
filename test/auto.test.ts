@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
-import { inferEntries, getEntrypointPaths } from "../src/auto";
+import { inferEntries } from "../src";
+import { getEntrypointPaths } from "../src/auto";
 
 describe("inferEntries", () => {
   it("recognises main and module outputs", () => {
