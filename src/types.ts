@@ -1,4 +1,5 @@
 import type { PackageJson } from "pkg-types";
+import type { MkdistOptions } from "mkdist";
 import type { Hookable } from "hookable";
 import type { RollupOptions as _RollupOptions, WatcherOptions } from "rollup";
 import type { Jiti, JitiOptions } from "jiti";
@@ -143,6 +144,14 @@ export interface BuildOptions {
   rollup: RollupBuildOptions;
 
   /**
+   * Shared mkdist defaults. Options on individual entries take precedence.
+   */
+  mkdist?: Omit<
+    MkdistOptions,
+    "rootDir" | "srcDir" | "distDir" | "cleanDist" | "declaration"
+  >;
+
+  /**
    * Run different types of builds (untyped, mkdist, Rollup, copy) simultaneously.
    */
   parallel: boolean;
@@ -175,8 +184,10 @@ type DeepPartial<T> = { [P in keyof T]?: DeepPartial<T[P]> };
  * there are also all the properties of `BuildOptions` except for BuildOptions's `entries`.
  */
 export interface BuildConfig extends DeepPartial<
-  Omit<BuildOptions, "entries">
+  Omit<BuildOptions, "entries" | "mkdist">
 > {
+  mkdist?: BuildOptions["mkdist"];
+
   /**
    * Specify the entry file or entry module during the construction process.
    */

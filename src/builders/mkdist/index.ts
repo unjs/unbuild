@@ -16,6 +16,7 @@ export async function mkdistBuild(ctx: BuildContext): Promise<void> {
       await symlink(entry.input, distDir);
     } else {
       const mkdistOptions: MkdistOptions = {
+        ...ctx.options.mkdist,
         rootDir: ctx.options.rootDir,
         srcDir: entry.input,
         distDir,

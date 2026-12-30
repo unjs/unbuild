@@ -117,6 +117,9 @@ export default defineBuildConfig({
   // Change outDir, default is 'dist'
   outDir: "build",
 
+  // Defaults for all mkdist entries. Individual entries override these options.
+  mkdist: { format: "esm", ext: "mjs" },
+
   // Generates .d.ts declaration file
   declaration: true,
 });
