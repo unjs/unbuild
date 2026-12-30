@@ -97,17 +97,24 @@ You can either use `unbuild` key in `package.json` or `build.config.{js,cjs,mjs,
 See options [here](./src/types.ts).
 
 To customize automatic entry selection, import `inferEntries` from `unbuild`.
-Pass your package metadata, a list of source paths (with trailing slashes for
-directories), and optionally the project root. The function sorts the list
-in place and returns `entries`, `cjs`, `dts` and `warnings`. For example:
+Pass your package metadata, a list of source paths (with trailing separators
+for directories), and optionally the project root. The function sorts the
+list in place and returns `entries`, `cjs`, `dts` and `warnings`.
+
+Providing entries skips the automatic preset. To add a CLI entry to the
+package above, keep the inferred CommonJS and declaration settings too:
 
 ```ts
+import { createRequire } from "node:module";
 import { defineBuildConfig, inferEntries } from "unbuild";
 
-const { entries } = inferEntries({ module: "dist/index.mjs" }, ["src/index.ts"]);
+const pkg = createRequire(import.meta.url)("./package.json");
+const { entries, cjs, dts } = inferEntries(pkg, ["src/index.ts"]);
 
 export default defineBuildConfig({
   entries: [...entries, "src/cli.ts"],
+  rollup: { emitCJS: cjs },
+  declaration: dts ? "compatible" : false,
 });
 ```
 

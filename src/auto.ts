@@ -73,8 +73,9 @@ export function inferEntries(
 ): InferEntriesResult {
   const warnings = [];
 
-  // Sort files so least-nested files are first
-  sourceFiles.sort((a, b) => a.split("/").length - b.split("/").length);
+  // Sort in place without changing the caller's path separators.
+  sourceFiles.sort((a, b) => a.split(/[/\\]/).length - b.split(/[/\\]/).length);
+  const normalizedFiles = sourceFiles.map((file) => file.replaceAll("\\", "/"));
 
   // Come up with a list of all output files & their formats
   const outputs = extractExportFilenames(pkg.exports);
@@ -115,10 +116,9 @@ export function inferEntries(
   for (const output of outputs) {
     // Supported output file extensions are `.d.ts`, `.cjs` and `.mjs`
     // But we support any file extension here in case user has extended rollup options
-    const outputSlug = output.file.replace(
-      /(\*[^/\\]*|\.d\.(m|c)?ts|\.\w+)$/,
-      "",
-    );
+    const outputSlug = output.file
+      .replaceAll("\\", "/")
+      .replace(/(\*[^/]*|\.d\.(m|c)?ts|\.\w+)$/, "");
     const isDir = outputSlug.endsWith("/");
 
     // Skip top level directory
@@ -135,7 +135,7 @@ export function inferEntries(
       const SOURCE_RE = new RegExp(
         `(?<=/|$)${d}${isDir ? "" : String.raw`\.\w+`}$`,
       );
-      return sourceFiles
+      return normalizedFiles
         .find((i) => SOURCE_RE.test(i))
         ?.replace(/(\.d\.(m|c)?ts|\.\w+)$/, "");
     }, undefined as any);

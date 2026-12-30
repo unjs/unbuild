@@ -30,6 +30,33 @@ describe("inferEntries", () => {
     });
   });
 
+  it("sorts Windows paths in place and matches the shallowest entry", () => {
+    const files = ["src\\nested\\index.ts", "src\\index.ts"];
+    const result = inferEntries({ module: "dist/index.mjs" }, files);
+    expect(files).to.deep.equal(["src\\index.ts", "src\\nested\\index.ts"]);
+    expect(result).to.deep.equal({
+      cjs: false,
+      dts: false,
+      entries: [{ input: "src/index" }],
+      warnings: [],
+    });
+  });
+
+  it("recognises directory mappings with Windows separators", () => {
+    const result = inferEntries(
+      { exports: { "./runtime/*": { require: ".\\dist\\runtime\\*" } } },
+      ["src\\runtime\\", "src\\runtime\\test.ts"],
+    );
+    expect(result).to.deep.equal({
+      cjs: true,
+      dts: false,
+      entries: [
+        { format: "cjs", input: "src/runtime/", outDir: "./dist/runtime/" },
+      ],
+      warnings: [],
+    });
+  });
+
   it("handles binary outputs", () => {
     expect(
       inferEntries({ bin: "dist/cli.cjs" }, ["src/", "src/cli.ts"]),
